@@ -1,8 +1,8 @@
 # Simulador PPGE
 
 Simulador de credenciamento docente do PPGE. O docente envia o currículo
-Lattes em XML, informa o período de avaliação e os afastamentos, e o app
-calcula a pontuação dos artigos a partir do SJR (SCImago Journal Rank).
+Lattes (XML ou HTML) e os afastamentos, e o app calcula a pontuação dos
+artigos a partir do SJR (SCImago Journal Rank).
 
 Feito em R (Shiny) com um banco SQLite. As contas são feitas em SQL.
 
@@ -11,8 +11,9 @@ Feito em R (Shiny) com um banco SQLite. As contas são feitas em SQL.
 1. A nota de cada artigo é o **maior percentil da revista entre 2022 e 2025**.
    O percentil é a parte das revistas da mesma área com SJR menor ou igual ao
    da revista. Se a revista está em mais de uma área, vale o maior.
-2. Contam os artigos do período de avaliação. Os dias de afastamento são
-   somados (dia repetido conta uma vez) e o início do período volta esse total.
+2. O período de avaliação é fixo: de 01/01 do primeiro ano a 31/12 do último
+   ano do banco (hoje 2022 a 2025). Os dias de afastamento são somados (dia
+   repetido conta uma vez) e o início do período volta esse total.
 3. Não pontuam: nota abaixo de 0,25, revista fora do SCImago e artigo sem ISSN.
 4. A soma dos **4 melhores artigos** precisa ser **1,25 ou mais**.
 
@@ -22,13 +23,24 @@ O app aceita o currículo Lattes em três formatos:
 
 - **XML ou ZIP** (recomendado): baixado pelo próprio docente na Plataforma Lattes.
   Traz o ISSN de todos os artigos.
-- **HTML**: a página do currículo no site do Lattes (busca-cv-lattes.cnpq.br),
-  salva com "Expandir todas as seções" → Ctrl+S → "Página da Web, completa".
+- **HTML**: a página do currículo na busca do Lattes
+  (<https://busca-cv-lattes.cnpq.br/busca>), salva com "Expandir todas as
+  seções" → Ctrl+S → "Página da Web, completa".
 
 **Limitação do HTML:** o site do Lattes só mostra o ISSN das revistas que têm
 JCR (na caixinha do ícone JCR). Um artigo numa revista sem JCR fica sem ISSN
 e não pontua pelo HTML, mesmo que a revista esteja no SCImago. Pelo XML ele
 pontuaria. 
+
+## O app
+
+| Aba               | O que faz                                                          |
+|-------------------|--------------------------------------------------------------------|
+| Início            | Passo a passo, regras e dúvidas frequentes                         |
+| Calcular          | Envia o currículo, informa afastamentos e baixa o relatório em PDF |
+| Simulação         | Testa quanto a nota sobe com um artigo novo numa revista           |
+| Explorar revistas | Ranking e gráfico do percentil das revistas de uma área            |
+| Como baixar       | Como baixar o currículo em XML ou HTML                             |
 
 ## Arquivos
 
@@ -40,6 +52,7 @@ relatorio.Rmd    Modelo do relatório em PDF
 publicar.R       PASSO 3: publicar no shinyapps.io
 dados/brutos/    Planilhas do SCImago (2022 a 2025)
 dados/exemplo/   Currículo fictício para testar
+logos/           Logos da Unicamp e do IMECC
 ```
 
 ## Banco de dados (`dados/simulador.sqlite`)
@@ -66,7 +79,7 @@ O banco não vai para o GitHub. Para criar, rode o `criar_banco.R` (menos de
 1. Instale os pacotes:
 
    ```r
-   install.packages(c("shiny", "DBI", "RSQLite", "xml2", "ggplot2",
+   install.packages(c("shiny", "bslib", "DBI", "RSQLite", "xml2", "ggplot2",
                       "rmarkdown", "knitr", "rsconnect", "tinytex"))
    tinytex::install_tinytex()  # para gerar o PDF
    ```

@@ -22,6 +22,7 @@ params:
   resultado: ""
   melhores: NULL
   todos: NULL
+  anos: "2022 e 2025"
 ---
 
 ```{r, include = FALSE}
@@ -100,7 +101,7 @@ tabela(params$todos)
 \begin{minipage}{\linewidth}
 \secao{Regras}
 \begin{enumerate}
-  \item A nota de cada artigo é o maior percentil da revista entre 2022 e 2025 (SCImago).
+  \item A nota de cada artigo é o maior percentil da revista entre `r params$anos` (SCImago).
   \item Os dias de afastamento fazem o início do período voltar.
   \item Não pontuam: nota abaixo de 0,25, revista fora do SCImago e artigo sem ISSN.
   \item A soma dos 4 melhores artigos precisa ser 1,25 ou mais.
@@ -108,5 +109,5 @@ tabela(params$todos)
 \end{minipage}
 ```
 
-\vfill
+\vspace{0.6cm}
 \textcolor{gray}{\small Este relatório é uma simulação de uso exclusivo do docente e não substitui a avaliação oficial do programa.}

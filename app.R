@@ -13,6 +13,14 @@ senha_certa <- Sys.getenv("SIMULADOR_SENHA")
 # Lista das áreas, para a aba Histórico
 con <- dbConnect(SQLite(), "dados/simulador.sqlite")
 lista_areas <- dbGetQuery(con, "SELECT DISTINCT area FROM percentis ORDER BY area")$area
+anos_scimago <- dbGetQuery(con, "SELECT DISTINCT ano FROM percentis ORDER BY ano")$ano
+
+# Período de avaliação: do primeiro ao último ano do SCImago que está no banco.
+# Quando entrar um ano novo no criar_banco.R, o período muda sozinho.
+inicio_periodo <- as.Date(paste0(min(anos_scimago), "-01-01"))
+fim_periodo <- as.Date(paste0(max(anos_scimago), "-12-31"))
+texto_periodo_fixo <- paste(format(inicio_periodo, "%d/%m/%Y"), "a", format(fim_periodo, "%d/%m/%Y"))
+texto_anos <- paste(min(anos_scimago), "e", max(anos_scimago))   # ex.: "2022 e 2025"
 dbDisconnect(con)
 
 
@@ -37,7 +45,21 @@ tema <- bs_add_rules(tema, "
   .text-unicamp { color: #D7191F; }
   .bslib-value-box .value-box-value { font-size: 1.5rem !important; }
   tr:has(.destaque) > td { --bs-table-bg: #FCE4E4; font-weight: 500; }
+  tr:has(.nao-pontua) > td { color: #8C8C8C; }
+  .passo-numero { display: inline-flex; align-items: center; justify-content: center;
+                  width: 2rem; height: 2rem; border-radius: 50%;
+                  background: #D7191F; color: white; font-weight: 600; margin-right: 0.5rem; }
 ")
+
+# Ícone "?" que mostra uma explicação ao passar o mouse
+ajuda <- function(texto) {
+  tooltip(icon("circle-question", class = "text-muted"), texto)
+}
+
+# Cartão de um passo numerado (aba Início e aba Como baixar)
+passo <- function(numero, titulo, ...) {
+  card(card_body(h5(span(numero, class = "passo-numero"), titulo), ...))
+}
 
 # Caixa de número (pontuação, mínimo, resultado): baixinha, com o ícone pequeno no título
 caixa <- function(titulo, valor, icone, cor) {
@@ -91,17 +113,45 @@ regra <- function(icone, titulo, texto) {
 }
 
 tela_simulador <- navset_bar(
+  id = "abas",
   title = span(logos(36), span(nome_app, class = "ms-3 fw-semibold")),
   navbar_options = navbar_options(bg = "white", theme = "light"),
 
+  # Aba Início: o que é, passo a passo, o que tem em cada aba, regras e dúvidas
   nav_panel("Início", icon = icon("house"),
-    h2(nome_app, class = "mt-3"),
-    p("Calcule a pontuação da sua produção científica conforme os critérios do PPGE.",
-      class = "lead text-muted"),
+    div(class = "my-4",
+      h2(nome_app),
+      p("Descubra se a sua produção científica atinge o mínimo para o credenciamento docente no PPGE.",
+        class = "lead text-muted"),
+      actionButton("comecar", "Começar simulação", icon = icon("arrow-right"), class = "btn-primary btn-lg")
+    ),
+
+    h4("Como funciona"),
+    layout_column_wrap(
+      width = 1/3,
+      passo(1, "Baixe seu currículo",
+            p("No Lattes, em XML (recomendado) ou HTML."),
+            actionLink("ir_guia", "Veja como baixar")),
+      passo(2, "Preencha os dados",
+            p("Na aba Calcular: período de avaliação, afastamentos (se houver) e o arquivo do currículo.")),
+      passo(3, "Veja o resultado",
+            p("A pontuação, os 4 melhores artigos e o relatório em PDF para baixar."))
+    ),
+
+    h4("O que tem em cada aba", class = "mt-4"),
+    layout_column_wrap(
+      width = 1/4,
+      regra("calculator", "Calcular", "Sua pontuação a partir do currículo Lattes."),
+      regra("flask", "Simulação", "E se eu publicar na revista X? Veja como a pontuação mudaria."),
+      regra("chart-line", "Explorar revistas", "O ranking das revistas de uma área e como elas evoluíram ano a ano."),
+      regra("download", "Como baixar", "Passo a passo para baixar o currículo em XML ou HTML.")
+    ),
+
+    h4("Regras", class = "mt-4"),
     layout_column_wrap(
       width = 1/4,
       regra("star", "Nota do artigo",
-            "É o maior percentil da revista entre 2022 e 2025, segundo o SCImago."),
+            paste0("É o maior percentil da revista entre ", texto_anos, ", segundo o SCImago.")),
       regra("calendar", "Período",
             "Contam os artigos do período de avaliação. Os dias de afastamento fazem o início voltar."),
       regra("ban", "Não pontuam",
@@ -109,45 +159,59 @@ tela_simulador <- navset_bar(
       regra("trophy", "Mínimo",
             "A soma dos 4 melhores artigos precisa ser 1,25 ou mais.")
     ),
-    card(card_body(p(icon("lock"), strong(" Privacidade:"),
-      "o currículo é usado só para o cálculo e é apagado quando você fecha o simulador.")))
+
+    h4("Dúvidas frequentes", class = "mt-4"),
+    accordion(
+      open = FALSE,
+      accordion_panel("O que é percentil?",
+        "É a posição da revista entre as revistas da mesma área no SCImago. Percentil 0,90 quer dizer ",
+        "que a revista tem SJR maior ou igual ao de 90% das revistas da área. Quanto mais perto de 1, melhor."),
+      accordion_panel("Por que meu artigo não pontuou?",
+        "A aba Calcular mostra o motivo na coluna Situação: nota abaixo de 0,25, revista que não está ",
+        "no SCImago ou artigo sem ISSN no currículo. Artigos fora do período de avaliação não aparecem."),
+      accordion_panel("Como os afastamentos funcionam?",
+        "Os dias de afastamento são somados (um dia que está em dois afastamentos conta uma vez só) ",
+        "e o início do período volta esse número de dias. Assim entram artigos de anos anteriores."),
+      accordion_panel("XML ou HTML: qual usar?",
+        "Prefira o XML. Ele traz o ISSN de todos os artigos. No HTML, o ISSN só aparece para revistas ",
+        "com JCR, e artigos em revistas sem JCR ficam sem nota."),
+      accordion_panel("Meus dados ficam salvos?",
+        "Não. O currículo é usado só para o cálculo e é apagado quando você fecha o simulador. ",
+        "O relatório em PDF é gerado só no momento do download.")
+    ),
+    br()
   ),
 
   nav_panel("Calcular", icon = icon("calculator"),
     layout_sidebar(
       sidebar = sidebar(
         width = 340,
+        h6(span(1, class = "passo-numero"), "Seus dados"),
         textInput("nome", "Seu nome"),
-        dateRangeInput("periodo", "Período de avaliação", start = "2022-01-01", end = "2025-12-31",
-                       format = "dd/mm/yyyy", separator = "até", language = "pt-BR"),
-        h6("Afastamentos"),
+        p(strong("Período de avaliação: "), texto_periodo_fixo, " ",
+          ajuda("Definido pelos anos do SCImago que estão no simulador.")),
+        h6(span(2, class = "passo-numero"), "Afastamentos (se houver)",
+           ajuda("Os dias de afastamento fazem o início do período voltar.")),
+        p("Escolha as datas e clique em Adicionar. Um afastamento por vez.", class = "small text-muted mb-1"),
         dateRangeInput("afastamento", NULL, format = "dd/mm/yyyy", separator = "até", language = "pt-BR"),
-        div(actionButton("adicionar_afastamento", "Adicionar", icon = icon("plus"), class = "btn-sm"),
+        div(class = "d-flex gap-2",
+            actionButton("adicionar_afastamento", "Adicionar", icon = icon("plus"), class = "btn-sm"),
             actionButton("limpar_afastamentos", "Limpar", class = "btn-sm")),
-        tableOutput("lista_afastamentos"),
+        uiOutput("lista_afastamentos"),
+        h6(span(3, class = "passo-numero"), "Currículo"),
         fileInput("lattes", "Currículo Lattes (.zip, .xml ou .html)", accept = c(".zip", ".xml", ".html", ".htm"),
                   buttonLabel = "Escolher", placeholder = "Nenhum arquivo"),
         tags$small(
-          a("Como baixar o XML", target = "_blank",
-            href = "https://www2.ufjf.br/propp/2024/11/13/como-gerar-o-arquivo-xml-do-curriculo-lattes/"),
-          " · ",
-          a("Como salvar o HTML", target = "_blank", href = "https://m270324-sudo.github.io/pages/"),
+          actionLink("ir_guia2", "Como baixar o currículo (XML ou HTML)"),
           p(class = "text-muted mt-1",
             "No HTML, o ISSN só aparece para revistas com JCR; artigos em revistas sem JCR ficam sem nota. ",
             "Para o cálculo completo, prefira o XML.")
         ),
+        h6(span(4, class = "passo-numero"), "Calcular", class = "mt-2"),
         actionButton("calcular", "Calcular", icon = icon("play"), class = "btn-primary")
       ),
-      layout_column_wrap(
-        width = 1/3,
-        caixa("Pontuação", textOutput("pontuacao"), "star", "primary"),
-        caixa("Mínimo", "1,250", "flag-checkered", "light"),
-        uiOutput("caixa_resultado")
-      ),
-      p(textOutput("periodo_texto"), class = "text-muted"),
-      card(card_header("Os 4 melhores artigos"), tableOutput("melhores")),
-      card(card_header("Todos os artigos do período"), tableOutput("todos")),
-      div(downloadButton("baixar", "Baixar relatório em PDF", class = "btn-outline-primary"))
+      # Antes do cálculo aparece um aviso; depois, o resultado (montado no servidor)
+      uiOutput("area_resultado")
     )
   ),
 
@@ -160,30 +224,100 @@ tela_simulador <- navset_bar(
         selectInput("busca_area", "Área (opcional)", choices = c("Todas as áreas" = "", lista_areas)),
         actionButton("buscar", "Buscar", icon = icon("magnifying-glass")),
         selectInput("revista_escolhida", "Revista", choices = NULL, width = "100%"),
-        div(class = "d-flex gap-3",
-            actionButton("adicionar", "Adicionar artigo", icon = icon("plus"), class = "btn-primary"),
-            actionButton("limpar", "Limpar"))
+        actionButton("adicionar", "Adicionar artigo", icon = icon("plus"), class = "btn-primary"),
+        div(class = "d-flex gap-2",
+            actionButton("desfazer", "Desfazer último", icon = icon("rotate-left"), class = "btn-sm"),
+            actionButton("limpar", "Limpar tudo", class = "btn-sm"))
       ),
+      uiOutput("aviso_simulacao"),
       layout_column_wrap(
         width = 1/2, fill = FALSE,
         caixa("Pontuação atual", textOutput("pontuacao_atual"), "star", "light"),
         caixa("Com a simulação", textOutput("simulacao_texto"), "flask",
               value_box_theme(bg = vermelho, fg = "white"))
       ),
-      card(card_header("Os 4 melhores artigos com a simulação"), tableOutput("simulacao"))
+      div(textOutput("falta_simulacao"), class = "fw-semibold mb-3"),
+      card(card_header("Os 4 melhores artigos com a simulação"), tableOutput("simulacao")),
+      card(card_header("Artigos simulados que você adicionou"), uiOutput("lista_simulados"))
     )
   ),
 
-  nav_panel("Histórico por área", icon = icon("chart-line"),
+  nav_panel("Explorar revistas", icon = icon("chart-line"),
     layout_sidebar(
       sidebar = sidebar(
         width = 340,
-        selectInput("area", "Área", choices = lista_areas),
-        selectInput("revistas_grafico", "Revistas no gráfico", choices = NULL, multiple = TRUE)
+        p("Veja quais são as melhores revistas de uma área e como elas evoluíram de ano a ano."),
+        h6(span(1, class = "passo-numero"), "Escolha a área"),
+        selectInput("area", NULL, choices = lista_areas),
+        h6(span(2, class = "passo-numero"), "Escolha as revistas para comparar"),
+        p("As 3 melhores da área já vêm marcadas. Digite o nome para procurar outra; ",
+          "clique no x para tirar.", class = "small text-muted mb-1"),
+        selectInput("revistas_grafico", NULL, choices = NULL, multiple = TRUE)
       ),
-      card(card_header("Percentil das revistas por ano"), plotOutput("grafico")),
-      card(card_header("Todas as revistas da área"), tableOutput("historico"))
+      div(class = "alert alert-light border",
+          icon("circle-info"), strong(" Como ler: "),
+          "o percentil é a posição da revista entre as revistas da mesma área (1 é a melhor). ",
+          "A nota no simulador é o maior percentil da revista. Abaixo de 0,25 (linha tracejada), o artigo não pontua."),
+      card(card_header("Percentil das revistas escolhidas, ano a ano"), plotOutput("grafico")),
+      card(card_header(textOutput("titulo_ranking", inline = TRUE)), tableOutput("historico"),
+           p("Em destaque, as revistas que estão no gráfico.", class = "small text-muted px-3"))
     )
+  ),
+
+  # Aba Como baixar: passo a passo do XML (baseado no guia da UFJF) e do HTML
+  nav_panel("Como baixar", icon = icon("download"),
+    div(class = "my-4",
+      h2("Como baixar o currículo"),
+      p("O simulador aceita o currículo Lattes em XML ou em HTML. Prefira o XML: ele traz o ISSN de todos os artigos.",
+        class = "lead text-muted")
+    ),
+
+    h4(icon("file-code", class = "text-unicamp"), " Em XML (recomendado)"),
+    p("Só o próprio docente consegue baixar, entrando com o seu login.", class = "text-muted"),
+    layout_column_wrap(
+      width = 1/3,
+      passo(1, "Acesse o Lattes",
+            p(HTML('Entre em <a href="https://lattes.cnpq.br/" target="_blank">lattes.cnpq.br</a> e clique em <strong>Atualizar currículo</strong>.'))),
+      passo(2, "Faça login",
+            p(HTML("Entre com o seu <strong>CPF e senha</strong> ou pelo <strong>gov.br</strong>."))),
+      passo(3, "Exporte o currículo",
+            p(HTML("Na barra lateral, à esquerda, clique no ícone <strong>Exportar currículo</strong>."))),
+      passo(4, "Escolha XML",
+            p(HTML("Marque a opção <strong>XML</strong> e clique em <strong>Confirmar</strong>."))),
+      passo(5, "Guarde o arquivo",
+            p(HTML("O download de um arquivo <strong>.zip</strong> começa sozinho. Não precisa descompactar."))),
+      passo(6, "Envie no simulador",
+            p(HTML("Na aba <strong>Calcular</strong>, escolha o arquivo .zip no passo 3 (Currículo).")))
+    ),
+    p(class = "small text-muted mt-2", "Fonte: ",
+      a("guia da Pró-Reitoria de Pós-Graduação e Pesquisa da UFJF", target = "_blank",
+        href = "https://www2.ufjf.br/propp/2024/11/13/como-gerar-o-arquivo-xml-do-curriculo-lattes/")),
+
+    h4(icon("globe", class = "text-unicamp"), " Em HTML", class = "mt-4"),
+    p("A página pública do currículo, salva pelo navegador. Não precisa de login.", class = "text-muted"),
+    layout_column_wrap(
+      width = 1/3,
+      passo(1, "Abra a busca de currículos",
+            p(HTML('Entre direto em <a href="https://busca-cv-lattes.cnpq.br/busca" target="_blank">busca-cv-lattes.cnpq.br/busca</a>.')),
+            p(HTML('Se preferir ir pelo site do Lattes, clique em <strong>Buscar currículo</strong> (o que tem a etiqueta <strong>Novo</strong>), ',
+                   'e não em "Buscar currículo - Anterior".'), class = "small text-muted")),
+      passo(2, "Encontre o docente",
+            p(HTML("Digite o <strong>nome</strong> na busca e clique no nome do docente na lista de resultados."))),
+      passo(3, "Abra todas as seções",
+            p(HTML("Com o currículo aberto, clique em <strong>Expandir todas as seções</strong>, no alto da página, e espere carregar."))),
+      passo(4, "Salve a página",
+            p(HTML("Aperte <strong>Ctrl + S</strong> no teclado (no Mac, <strong>Cmd + S</strong>)."))),
+      passo(5, "Escolha o tipo certo",
+            p(HTML("Em <strong>Tipo</strong>, escolha <strong>Página da Web, completa</strong> e salve. ",
+                   "Não use \"somente HTML\": o arquivo sai sem os artigos."))),
+      passo(6, "Envie no simulador",
+            p(HTML("Na aba <strong>Calcular</strong>, escolha o arquivo <strong>.html</strong> no passo 3 (Currículo). ",
+                   "A pasta que é salva junto não precisa ser enviada.")))
+    ),
+    div(class = "alert alert-warning mt-3",
+        icon("circle-info"), " No HTML, o ISSN só aparece para revistas com JCR. ",
+        "Artigos em revistas sem JCR ficam sem nota. Para o cálculo completo, use o XML."),
+    br()
   )
 )
 
@@ -210,6 +344,21 @@ server <- function(input, output, session) {
   })
 
   guardado <- reactiveValues(total = 0) # resultados para o relatório em PDF
+  calculado <- reactiveVal(FALSE)       # vira TRUE depois do primeiro cálculo
+
+  # Botões que levam para outras abas
+  observeEvent(input$comecar, nav_select("abas", "Calcular"))
+  observeEvent(input$ir_guia, nav_select("abas", "Como baixar"))
+  observeEvent(input$ir_guia2, nav_select("abas", "Como baixar"))
+
+  # Frase de quanto falta para o mínimo (1,25)
+  falta <- function(total) {
+    if (total >= 1.25) {
+      "A pontuação atinge o mínimo de 1,250."
+    } else {
+      paste0("Faltam ", virgula(1.25 - total), " pontos para atingir o mínimo de 1,250.")
+    }
+  }
 
 
   # Login
@@ -236,11 +385,18 @@ server <- function(input, output, session) {
   # Afastamentos
   mostrar_afastamentos <- function() {
     tabela <- dbGetQuery(con, "
-      SELECT STRFTIME('%d/%m/%Y', inicio) AS inicio, STRFTIME('%d/%m/%Y', fim) AS fim
+      SELECT STRFTIME('%d/%m/%Y', inicio) || ' a ' || STRFTIME('%d/%m/%Y', fim) AS periodo
       FROM afastamentos
     ")
-    output$lista_afastamentos <- renderTable(tabela_tela(tabela))
+    output$lista_afastamentos <- renderUI({
+      if (nrow(tabela) == 0) {
+        p("Nenhum afastamento adicionado.", class = "small text-muted")
+      } else {
+        tags$ul(class = "small", lapply(tabela$periodo, tags$li))
+      }
+    })
   }
+  mostrar_afastamentos()
 
   observeEvent(input$adicionar_afastamento, {
     if (input$afastamento[1] > input$afastamento[2]) {
@@ -258,20 +414,42 @@ server <- function(input, output, session) {
   })
 
 
-  # Caixas de resultado antes do primeiro cálculo
-  output$pontuacao <- renderText("—")
-  output$caixa_resultado <- renderUI(
-    caixa("Resultado", "Envie o currículo", "circle-question", "light")
-  )
+  # Lado direito da aba Calcular: aviso antes do cálculo, resultado depois
+  output$area_resultado <- renderUI({
+    if (!calculado()) {
+      card(card_body(class = "text-center py-5 text-muted",
+        h1(icon("file-import")),
+        h5("Preencha os dados à esquerda e clique em Calcular"),
+        p("Seu resultado aparece aqui.")))
+    } else {
+      tagList(
+        layout_column_wrap(
+          width = 1/3, fill = FALSE,
+          caixa("Pontuação", textOutput("pontuacao"), "star", "primary"),
+          caixa("Mínimo", "1,250", "flag-checkered", "light"),
+          uiOutput("caixa_resultado")
+        ),
+        div(textOutput("falta_texto"), class = "fw-semibold"),
+        div(textOutput("periodo_texto"), class = "text-muted mb-3"),
+        card(card_header("Os 4 melhores artigos"), tableOutput("melhores")),
+        card(card_header("Todos os artigos do período"), tableOutput("todos"),
+             p("Em cinza, os artigos que não entram na pontuação.", class = "small text-muted px-3")),
+        div(downloadButton("baixar", "Baixar relatório em PDF", class = "btn-outline-primary"), class = "mb-4")
+      )
+    }
+  })
 
 
   # Botão "Calcular"
   observeEvent(input$calcular, {
 
     if (is.null(input$lattes)) {
-      showNotification("Envie o currículo primeiro.")
+      showNotification("Envie o currículo primeiro (passo 3).")
       return()
     }
+
+    # Mostra "Calculando..." enquanto as contas rodam
+    withProgress(message = "Calculando...", {
 
     # 1. Ler o currículo
     artigos <- try(ler_lattes(input$lattes$datapath, input$lattes$name))
@@ -291,8 +469,8 @@ server <- function(input, output, session) {
       }
     }
 
-    inicio <- input$periodo[1]
-    fim <- input$periodo[2]
+    inicio <- inicio_periodo
+    fim <- fim_periodo
 
     # Conta os dias diferentes dentro do período
     dias_afastado <- dbGetQuery(con, "
@@ -336,6 +514,7 @@ server <- function(input, output, session) {
                             " (", dias_afastado, " dias de afastamento)")
 
     output$periodo_texto <- renderText(texto_periodo)
+    output$falta_texto <- renderText(falta(total))
     output$pontuacao <- renderText(virgula(total))
     output$caixa_resultado <- renderUI(
       caixa("Resultado", resultado,
@@ -343,7 +522,12 @@ server <- function(input, output, session) {
             if (total >= 1.25) "success" else "danger")
     )
     output$melhores <- renderTable(tabela_tela(melhores))
-    output$todos <- renderTable(tabela_tela(todos))
+
+    # Artigos que não pontuam ficam em cinza (o <span> vira HTML na tabela)
+    todos_tela <- todos
+    nao <- todos_tela$situacao != "Válido"
+    todos_tela$situacao[nao] <- paste0('<span class="nao-pontua">', todos_tela$situacao[nao], '</span>')
+    output$todos <- renderTable(tabela_tela(todos_tela), sanitize.text.function = function(x) x)
 
     # 5. Guardar para o relatório
     guardado$periodo <- texto_periodo
@@ -352,6 +536,9 @@ server <- function(input, output, session) {
     guardado$resultado <- resultado
     guardado$melhores <- melhores
     guardado$todos <- todos
+    calculado(TRUE)
+    mostrar_simulacao()
+    })
   })
 
 
@@ -367,7 +554,8 @@ server <- function(input, output, session) {
                                       total = guardado$total,
                                       resultado = guardado$resultado,
                                       melhores = guardado$melhores,
-                                      todos = guardado$todos))
+                                      todos = guardado$todos,
+                                      anos = texto_anos))
     }
   )
 
@@ -376,7 +564,30 @@ server <- function(input, output, session) {
   output$pontuacao_atual <- renderText(virgula(guardado$total))
   output$simulacao_texto <- renderText("—")
 
+  # Aviso quando ainda não há currículo calculado
+  output$aviso_simulacao <- renderUI({
+    if (!calculado()) {
+      div(class = "alert alert-warning",
+          icon("circle-info"), " Você ainda não calculou sua pontuação na aba Calcular. ",
+          "A simulação vai considerar só os artigos simulados.")
+    }
+  })
+
   mostrar_simulacao <- function() {
+    # Lista dos artigos simulados que a pessoa adicionou
+    simulados <- dbGetQuery(con, "
+      SELECT revista || ' (nota ' || REPLACE(PRINTF('%.3f', nota), '.', ',') || ')' AS rotulo
+      FROM simulados
+      ORDER BY rowid
+    ")
+    output$lista_simulados <- renderUI({
+      if (nrow(simulados) == 0) {
+        p("Nenhum artigo simulado ainda.", class = "text-muted px-3")
+      } else {
+        tags$ol(lapply(simulados$rotulo, tags$li))
+      }
+    })
+
     tabela <- dbGetQuery(con, "
       SELECT revista, 'Artigo do currículo' AS tipo, nota FROM notas WHERE situacao = 'Válido'
       UNION ALL
@@ -387,7 +598,9 @@ server <- function(input, output, session) {
     # sanitize.text.function deixa o <span> virar HTML (a linha do artigo simulado fica colorida)
     output$simulacao <- renderTable(tabela_tela(tabela), sanitize.text.function = function(x) x)
     output$simulacao_texto <- renderText(virgula(sum(tabela$nota)))
+    output$falta_simulacao <- renderText(falta(sum(tabela$nota)))
   }
+  mostrar_simulacao()
 
   observeEvent(input$buscar, {
     texto <- paste0("%", gsub("-", "", input$busca), "%")
@@ -426,21 +639,46 @@ server <- function(input, output, session) {
     mostrar_simulacao()
   })
 
+  # Tira só o último artigo simulado adicionado
+  observeEvent(input$desfazer, {
+    dbExecute(con, "DELETE FROM simulados WHERE rowid = (SELECT MAX(rowid) FROM simulados)")
+    mostrar_simulacao()
+  })
 
-  # Histórico por área
-  # Tabela da área: as revistas que estão no gráfico vêm primeiro e destacadas
-  output$historico <- renderTable({
-    tabela <- dbGetQuery(con, "
-      SELECT revistas.nome AS revista, percentis.ano, percentis.percentil
+
+  # Explorar revistas
+  # Ranking da área: uma linha por revista, uma coluna por ano e o maior percentil.
+  # As colunas dos anos são montadas a partir dos anos que existem no banco
+  # (assim, quando entrar 2026, a coluna aparece sozinha).
+  ranking_area <- reactive({
+    colunas_anos <- paste0("MAX(CASE WHEN percentis.ano = ", anos_scimago,
+                           " THEN percentis.percentil END) AS '", anos_scimago, "'",
+                           collapse = ",\n")
+    dbGetQuery(con, paste0("
+      SELECT revistas.nome AS Revista, ", colunas_anos, ",
+             MAX(percentis.percentil) AS 'Melhor percentil'
       FROM percentis
       JOIN revistas ON revistas.Sourceid = percentis.Sourceid
       WHERE percentis.area = ?
-      ORDER BY revistas.nome, percentis.ano
-    ", params = list(input$area))
-    no_grafico <- tabela$revista %in% input$revistas_grafico
-    tabela$percentil <- virgula(tabela$percentil)
-    tabela$revista[no_grafico] <- paste0('<span class="destaque">', tabela$revista[no_grafico], '</span>')
-    tabela_tela(rbind(tabela[no_grafico, ], tabela[!no_grafico, ]))
+      GROUP BY revistas.Sourceid
+      ORDER BY MAX(percentis.percentil) DESC
+    "), params = list(input$area))
+  })
+
+  output$titulo_ranking <- renderText({
+    paste0("Ranking da área: as 30 melhores de ", nrow(ranking_area()), " revistas")
+  })
+
+  # Mostra as 30 melhores e também as que estão no gráfico (em destaque)
+  output$historico <- renderTable({
+    tabela <- ranking_area()
+    tabela <- cbind(Posição = seq_len(nrow(tabela)), tabela)
+    no_grafico <- tabela$Revista %in% input$revistas_grafico
+    tabela <- tabela[tabela$Posição <= 30 | no_grafico, ]
+    no_grafico <- tabela$Revista %in% input$revistas_grafico
+    for (coluna in names(tabela)[-(1:2)]) tabela[[coluna]] <- virgula(tabela[[coluna]])
+    tabela$Revista[no_grafico] <- paste0('<span class="destaque">', tabela$Revista[no_grafico], '</span>')
+    tabela
   }, sanitize.text.function = function(x) x)
 
   observeEvent(input$area, {
