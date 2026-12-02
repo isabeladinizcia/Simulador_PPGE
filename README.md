@@ -28,8 +28,7 @@ O app aceita o currículo Lattes em três formatos:
 **Limitação do HTML:** o site do Lattes só mostra o ISSN das revistas que têm
 JCR (na caixinha do ícone JCR). Um artigo numa revista sem JCR fica sem ISSN
 e não pontua pelo HTML, mesmo que a revista esteja no SCImago. Pelo XML ele
-pontuaria. Num teste com o mesmo currículo nos dois formatos, a pontuação foi
-igual (2,689 em 2022–2025).
+pontuaria. 
 
 ## Arquivos
 
