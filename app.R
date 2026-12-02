@@ -51,9 +51,12 @@ tela_simulador <- navbarPage("Simulador PPGE",
     actionButton("limpar_afastamentos", "Limpar afastamentos"),
     tableOutput("lista_afastamentos"),
     h4("Currículo"),
-    fileInput("lattes", "Currículo Lattes em XML (.zip ou .xml):"),
+    fileInput("lattes", "Currículo Lattes em XML (.zip ou .xml) ou em HTML:"),
     a("Como baixar o XML do Lattes",
       href = "https://www2.ufjf.br/propp/2024/11/13/como-gerar-o-arquivo-xml-do-curriculo-lattes/",
+      target = "_blank"),
+    a("Como baixar o Lattes em HTML",
+      href = "https://m270324-sudo.github.io/pages/",
       target = "_blank"),
     br(), br(),
     actionButton("calcular", "Calcular"),
@@ -167,7 +170,7 @@ server <- function(input, output, session) {
     # 1. Ler o currículo
     artigos <- try(ler_lattes(input$lattes$datapath, input$lattes$name))
     if (inherits(artigos, "try-error")) {
-      showNotification("Arquivo inválido. Envie o XML do Lattes (.zip ou .xml).")
+      showNotification("Arquivo inválido. Envie em XML ou HTML.")
       return()
     }
 
