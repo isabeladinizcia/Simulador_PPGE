@@ -16,6 +16,21 @@ Feito em R (Shiny) com um banco SQLite. As contas são feitas em SQL.
 3. Não pontuam: nota abaixo de 0,25, revista fora do SCImago e artigo sem ISSN.
 4. A soma dos **4 melhores artigos** precisa ser **1,25 ou mais**.
 
+## Formatos do currículo
+
+O app aceita o currículo Lattes em três formatos:
+
+- **XML ou ZIP** (recomendado): baixado pelo próprio docente na Plataforma Lattes.
+  Traz o ISSN de todos os artigos.
+- **HTML**: a página do currículo no site do Lattes (busca-cv-lattes.cnpq.br),
+  salva com "Expandir todas as seções" → Ctrl+S → "Página da Web, completa".
+
+**Limitação do HTML:** o site do Lattes só mostra o ISSN das revistas que têm
+JCR (na caixinha do ícone JCR). Um artigo numa revista sem JCR fica sem ISSN
+e não pontua pelo HTML, mesmo que a revista esteja no SCImago. Pelo XML ele
+pontuaria. Num teste com o mesmo currículo nos dois formatos, a pontuação foi
+igual (2,689 em 2022–2025).
+
 ## Arquivos
 
 ```
@@ -65,8 +80,9 @@ O banco não vai para o GitHub. Para criar, rode o `criar_banco.R` (menos de
 
 ## Privacidade
 
-- O app aceita só o XML do Lattes, que só o próprio docente consegue baixar
-  ([guia da UFJF](https://www2.ufjf.br/propp/2024/11/13/como-gerar-o-arquivo-xml-do-curriculo-lattes/)).
+- O XML só o próprio docente consegue baixar
+  ([guia da UFJF](https://www2.ufjf.br/propp/2024/11/13/como-gerar-o-arquivo-xml-do-curriculo-lattes/));
+  o HTML é a página pública do currículo.
 - O currículo é usado só enquanto o app está aberto e depois é apagado.
 - O PDF é gerado só no download e não fica guardado.
 

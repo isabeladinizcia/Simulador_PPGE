@@ -1,6 +1,5 @@
-# ============================================================
-# PASSO 2: O APP (botão Run App)
-# ============================================================
+
+# 2ª ETAPA: O APP #
 
 library(shiny)
 library(ggplot2)
@@ -16,9 +15,7 @@ lista_areas <- dbGetQuery(con, "SELECT DISTINCT area FROM percentis ORDER BY are
 dbDisconnect(con)
 
 
-# ============================================================
-# TELAS
-# ============================================================
+# Telas #
 
 tela_login <- fluidPage(
   h2("Simulador PPGE"),
@@ -51,11 +48,14 @@ tela_simulador <- navbarPage("Simulador PPGE",
     actionButton("limpar_afastamentos", "Limpar afastamentos"),
     tableOutput("lista_afastamentos"),
     h4("Currículo"),
-    fileInput("lattes", "Currículo Lattes em XML (.zip ou .xml):"),
+    fileInput("lattes", "Currículo Lattes (.zip, .xml ou .html):", accept = c(".zip", ".xml", ".html", ".htm")),
     a("Como baixar o XML do Lattes",
       href = "https://www2.ufjf.br/propp/2024/11/13/como-gerar-o-arquivo-xml-do-curriculo-lattes/",
       target = "_blank"),
-    br(), br(),
+    p(em("Para usar o HTML: abra o currículo no site do Lattes, clique em \"Expandir todas as seções\" ",
+         "e salve com Ctrl+S, escolhendo \"Página da Web, completa\". ",
+         "No HTML, o ISSN só aparece para revistas com JCR; artigos em revistas sem JCR ficam sem nota. ",
+         "Para o cálculo completo, prefira o XML.")),
     actionButton("calcular", "Calcular"),
     hr(),
     textOutput("periodo_texto"),
@@ -89,16 +89,14 @@ tela_simulador <- navbarPage("Simulador PPGE",
 ui <- uiOutput("tela")
 
 
-# ============================================================
-# SERVIDOR
-# ============================================================
+# Servidor #
 
 server <- function(input, output, session) {
 
   # Cada pessoa que abre o app tem a sua conexão com o banco
   con <- dbConnect(SQLite(), "dados/simulador.sqlite")
 
-  # Tabelas temporárias: somem quando a pessoa fecha o app
+  # Tabelas temporárias (somem quando a pessoa fecha o app)
   dbExecute(con, "CREATE TEMP TABLE afastamentos (inicio TEXT, fim TEXT)")
   dbExecute(con, "CREATE TEMP TABLE dias_afastado (dia TEXT)")
   dbExecute(con, "CREATE TEMP TABLE notas (ano INTEGER, titulo TEXT, revista TEXT, issn TEXT, nota REAL, situacao TEXT)")
@@ -113,7 +111,7 @@ server <- function(input, output, session) {
   guardado <- reactiveValues() # resultados para o relatório em PDF
 
 
-  # ---------- LOGIN ----------
+  # Login
   logado <- reactiveVal(FALSE)
 
   output$tela <- renderUI({
@@ -134,7 +132,7 @@ server <- function(input, output, session) {
   })
 
 
-  # ---------- AFASTAMENTOS ----------
+  # Afastamentos
   mostrar_afastamentos <- function() {
     tabela <- dbGetQuery(con, "SELECT inicio, fim FROM afastamentos")
     output$lista_afastamentos <- renderTable(tabela)
@@ -156,7 +154,7 @@ server <- function(input, output, session) {
   })
 
 
-  # ---------- BOTÃO CALCULAR ----------
+  # Botão "Calcular"
   observeEvent(input$calcular, {
 
     if (is.null(input$lattes)) {
@@ -167,7 +165,7 @@ server <- function(input, output, session) {
     # 1. Ler o currículo
     artigos <- try(ler_lattes(input$lattes$datapath, input$lattes$name))
     if (inherits(artigos, "try-error")) {
-      showNotification("Arquivo inválido. Envie o XML do Lattes (.zip ou .xml).")
+      showNotification("Arquivo inválido. Envie o currículo Lattes em .zip, .xml ou .html.")
       return()
     }
 
@@ -186,7 +184,6 @@ server <- function(input, output, session) {
     fim <- input$periodo[2]
 
     # Conta os dias diferentes dentro do período
-    # (um dia que está em dois afastamentos conta uma vez só)
     dias_afastado <- dbGetQuery(con, "
       SELECT COUNT(DISTINCT dia) AS total
       FROM dias_afastado
@@ -242,7 +239,7 @@ server <- function(input, output, session) {
   })
 
 
-  # ---------- RELATÓRIO EM PDF ----------
+  # Relatório em PDF
   output$baixar <- downloadHandler(
     filename = "relatorio_ppge.pdf",
     content = function(file) {
@@ -259,7 +256,7 @@ server <- function(input, output, session) {
   )
 
 
-  # ---------- SIMULAÇÃO ----------
+  # Simulação
   mostrar_simulacao <- function() {
     tabela <- dbGetQuery(con, "
       SELECT revista, 'Artigo do currículo' AS tipo, nota FROM notas WHERE situacao = 'Válido'
@@ -305,7 +302,7 @@ server <- function(input, output, session) {
   })
 
 
-  # ---------- HISTÓRICO POR ÁREA ----------
+  # Histórico por área
   observeEvent(input$area, {
     tabela <- dbGetQuery(con, "
       SELECT revistas.nome AS revista, percentis.ano, percentis.percentil

@@ -1,6 +1,6 @@
-# ============================================================
-# PASSO 3: PUBLICAR NO SHINYAPPS.IO
-# ============================================================
+
+# 3ª ETAPA: PUBLICAR NO SHINYAPPS.IO #
+
 # Na primeira vez, copie do site (Account > Tokens) o comando
 # rsconnect::setAccountInfo(...) e rode no CONSOLE.
 # Não cole esse comando aqui, porque ele tem a sua chave secreta.

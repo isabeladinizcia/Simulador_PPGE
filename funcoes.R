@@ -1,30 +1,72 @@
-# ============================================================
-# FUNÇÕES QUE O APP USA
-# ============================================================
+
+# FUNÇÕES USADAS NO APP #
 
 library(DBI)
 library(RSQLite)
 library(xml2)
 
 
-# ------------------------------------------------------------
 # Ler os artigos do currículo Lattes (XML)
-# ------------------------------------------------------------
+
 ler_lattes <- function(arquivo, nome) {
 
-  # Se for .zip, tira o XML de dentro
-  if (grepl("\\.zip$", nome)) {
-    arquivo <- unzip(arquivo, exdir = tempdir())[1]
+  # Se for .zip, extrai o XML de dentro
+  if (grepl("\\.zip$", nome, ignore.case = TRUE)) {
+    extraidos <- unzip(arquivo, exdir = tempdir())
+    xmls <- extraidos[grepl("\\.xml$", extraidos, ignore.case = TRUE)]
+    if (length(xmls) == 0) stop("O arquivo ZIP não contém um XML.")
+    arquivo <- xmls[1] # o unzip já devolve o caminho completo do arquivo
   }
 
+  extensao <- tolower(tools::file_ext(nome))
+
+  # Arquivo HTML salvo do site novo do Lattes (busca-cv-lattes.cnpq.br).
+  # Para salvar: abrir o currículo, clicar em "Expandir todas as seções",
+  # apertar Ctrl+S e escolher "Página da Web, completa".
+  if (extensao %in% c("html", "htm")) {
+
+    pagina <- read_html(arquivo)
+
+    # Cada artigo é um <li> com "artigos-completos-publicados-em-periodicos" no id
+    itens <- xml_find_all(pagina, "//li[contains(@id, 'artigos-completos-publicados-em-periodicos')]")
+
+    if (length(itens) == 0) {
+      stop("Não encontrei artigos neste HTML. Salve a página com 'Página da Web, completa'.")
+    }
+
+    artigos <- data.frame(ano = numeric(), titulo = character(),
+                          revista = character(), issn = character())
+
+    for (item in itens) {
+      partes <- xml_find_all(item, "./p/span")   # autores, título, revista e ano
+      texto <- xml_text(xml_find_first(item, "./p"))
+
+      # O ano é o último ano que aparece na referência (", 2026.")
+      anos <- regmatches(texto, gregexpr("(19|20)[0-9]{2}", texto))[[1]]
+
+      # O ISSN fica na caixinha do JCR: "Empirical Economics (03777332)".
+      # Revista sem JCR não tem a caixinha, e o artigo fica sem ISSN.
+      caixinha <- xml_text(xml_find_first(item, ".//div[@class='tooltip-text']"))
+      issn <- regmatches(caixinha, regexpr("[0-9]{7}[0-9Xx]", caixinha))
+
+      artigos[nrow(artigos) + 1, ] <- list(
+        as.numeric(tail(anos, 1)),
+        trimws(xml_text(partes[2])),
+        trimws(xml_text(xml_find_first(partes[3], "./span"))),
+        if (length(issn) == 0) NA else issn
+      )
+    }
+
+    return(artigos)
+  }
+
+  # XML original do Currículo Lattes
   curriculo <- read_xml(arquivo)
 
-  # Confere se é mesmo o currículo Lattes
   if (xml_name(curriculo) != "CURRICULO-VITAE") {
     stop("Não é o XML do Lattes")
   }
 
-  # Pega as informações de cada artigo
   basicos <- xml_find_all(curriculo, "//ARTIGO-PUBLICADO/DADOS-BASICOS-DO-ARTIGO")
   detalhes <- xml_find_all(curriculo, "//ARTIGO-PUBLICADO/DETALHAMENTO-DO-ARTIGO")
 
@@ -32,27 +74,26 @@ ler_lattes <- function(arquivo, nome) {
     ano = as.numeric(xml_attr(basicos, "ANO-DO-ARTIGO")),
     titulo = xml_attr(basicos, "TITULO-DO-ARTIGO"),
     revista = xml_attr(detalhes, "TITULO-DO-PERIODICO-OU-REVISTA"),
-    issn = xml_attr(detalhes, "ISSN")
+    issn = xml_attr(detalhes, "ISSN"),
+    stringsAsFactors = FALSE
   )
 
-  # Apaga o XML que saiu do .zip (não guardamos nada do docente)
-  if (grepl("\\.zip$", nome)) {
+  # Apaga o XML extraído do ZIP
+  if (grepl("\\.zip$", nome, ignore.case = TRUE)) {
     unlink(arquivo)
   }
 
   artigos
 }
 
-
-# ------------------------------------------------------------
 # Calcular a nota de cada artigo
-# ------------------------------------------------------------
+
 calcular_notas <- function(con, artigos, ano_inicio, ano_fim) {
 
-  # Os artigos vão para uma tabela TEMPORÁRIA, que some quando o app fecha
+  # Os artigos vão para uma tabela temporária, que some quando o app fecha
   dbWriteTable(con, "artigos", artigos, temporary = TRUE, overwrite = TRUE)
 
-  # Tira o hífen do ISSN para ficar igual ao do banco (0101-3157 -> 01013157)
+  # Tira o hífen do ISSN para ficar igual ao do banco 
   dbExecute(con, "UPDATE artigos SET issn = REPLACE(issn, '-', '')")
 
   # Junta cada artigo com a revista pelo ISSN e pega a nota da revista.
