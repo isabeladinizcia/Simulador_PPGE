@@ -8,6 +8,7 @@
 library(rsconnect)
 
 deployApp(
-  appFiles = c("app.R", "funcoes.R", "relatorio.Rmd", "dados/simulador.sqlite", ".Renviron"),
+  appFiles = c("app.R", "funcoes.R", "relatorio.Rmd", "dados/simulador.sqlite", ".Renviron",
+               "logos/logo_unicamp.png", "logos/logo_imecc.png"),
   appName = "simulador-ppge"
 )

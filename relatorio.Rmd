@@ -1,6 +1,19 @@
 ---
-title: "Relatório - Simulador PPGE"
-output: pdf_document
+output:
+  pdf_document:
+    latex_engine: pdflatex
+geometry: margin=2cm
+fontsize: 10pt
+header-includes:
+  - \usepackage[scaled=0.92]{helvet}
+  - \renewcommand{\familydefault}{\sfdefault}
+  - \usepackage{xcolor}
+  - \definecolor{vermelho}{HTML}{D7191F}
+  - \definecolor{verde}{HTML}{2E7D32}
+  - \usepackage{booktabs}
+  - \usepackage{longtable}
+  - \usepackage{array}
+  - \newcommand{\secao}[1]{\vspace{0.5cm}{\Large\bfseries\textcolor{vermelho}{#1}}\par\vspace{0.1cm}}
 params:
   nome: ""
   periodo: ""
@@ -11,39 +24,89 @@ params:
   todos: NULL
 ---
 
-**Docente:** `r params$nome`
+```{r, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE)
 
-**Data:** `r format(Sys.Date(), "%d/%m/%Y")`
+# Número com vírgula (0.824 -> "0,824"); vazio vira "--"
+virgula <- function(x) ifelse(is.na(x), "--", formatC(x, format = "f", digits = 3, decimal.mark = ","))
 
-**Período:** `r params$periodo`
+# Tira os caracteres que o LaTeX não aceita em texto (& % $ # _ { })
+tex <- function(x) gsub("([&%$#_{}])", "\\\\\\1", x)
 
-**Pontuação:** `r round(params$total, 3)` (mínimo 1,25)
+# Coluna de largura fixa, com o texto quebrando a linha
+col <- function(largura) paste0(">{\\raggedright\\arraybackslash}p{", largura, "}")
 
-**Resultado:** `r params$resultado`
+# Tabela de artigos: nomes em português, nota com vírgula e colunas de largura fixa
+tabela <- function(t) {
+  t$nota <- virgula(t$nota)
+  nomes <- c(ano = "Ano", revista = "Revista", titulo = "Artigo", nota = "Nota", situacao = "Situação")
+  names(t) <- nomes[names(t)]
+  larguras <- c(Ano = "0.9cm", Revista = "4.4cm", Artigo = "5.6cm", Nota = "1.1cm", Situação = "2.8cm")
+  if (!"Situação" %in% names(t)) larguras["Artigo"] <- "8.6cm"
+  knitr::kable(t, format = "latex", booktabs = TRUE, longtable = TRUE, row.names = FALSE,
+               align = sapply(larguras[names(t)], col))
+}
 
-## Afastamentos
+# Caminho completo das logos (o LaTeX roda em outra pasta)
+logo <- function(arquivo) normalizePath(file.path("logos", arquivo), winslash = "/")
 
-```{r, echo = FALSE}
-knitr::kable(params$afastamentos)
+atinge <- params$total >= 1.25
+nome <- if (nzchar(params$nome)) tex(params$nome) else "Não informado"
 ```
 
-## Os 4 melhores artigos
-
-```{r, echo = FALSE}
-knitr::kable(params$melhores, digits = 3)
+```{r, results = "asis"}
+# Cabeçalho: logos, linha vermelha, título e quadro de resumo
+# O ```{=latex} faz o texto ir direto para o LaTeX, sem o Markdown mexer
+cat("```{=latex}\n",
+    "\\includegraphics[height=1.4cm]{", logo("logo_unicamp.png"), "}\\hspace{0.5cm}",
+    "\\includegraphics[height=1.2cm]{", logo("logo_imecc.png"), "}\n\n",
+    "\\vspace{0.1cm}\\textcolor{vermelho}{\\rule{\\linewidth}{2pt}}\n\n",
+    "{\\LARGE\\bfseries Relatório de Credenciamento Docente}\\par\n",
+    "\\textcolor{gray}{Simulador PPGE · gerado em ", format(Sys.Date(), "%d/%m/%Y"), "}\n\n",
+    "\\vspace{0.4cm}\n",
+    "\\begin{tabular}{@{}p{2.6cm}p{13cm}@{}}\n",
+    "\\textbf{Docente} & ", nome, " \\\\[3pt]\n",
+    "\\textbf{Período} & ", tex(params$periodo), " \\\\[3pt]\n",
+    "\\textbf{Pontuação} & \\textbf{", virgula(params$total), "} (mínimo 1,250) \\\\[3pt]\n",
+    "\\textbf{Resultado} & \\colorbox{", if (atinge) "verde" else "vermelho", "}{\\textcolor{white}{\\textbf{ ",
+    toupper(params$resultado), " }}}\n",
+    "\\end{tabular}\n```\n\n", sep = "")
 ```
 
-## Todos os artigos do período
-
-```{r, echo = FALSE}
-knitr::kable(params$todos, digits = 3)
+```{r, results = "asis"}
+# Afastamentos: só aparece quando o docente informou algum
+if (!is.null(params$afastamentos) && nrow(params$afastamentos) > 0) {
+  cat("\\secao{Afastamentos}\n\n")
+  a <- data.frame(Início = format(as.Date(params$afastamentos$inicio), "%d/%m/%Y"),
+                  Fim = format(as.Date(params$afastamentos$fim), "%d/%m/%Y"))
+  print(knitr::kable(a, format = "latex", booktabs = TRUE, row.names = FALSE, align = "ll"))
+}
 ```
 
-## Regras
+\secao{Os 4 melhores artigos}
 
-1. A nota de cada artigo é o maior percentil da revista entre 2022 e 2025 (SCImago).
-2. Os dias de afastamento fazem o início do período voltar.
-3. Não pontuam: nota abaixo de 0,25, revista fora do SCImago e artigo sem ISSN.
-4. A soma dos 4 melhores artigos precisa ser 1,25 ou mais.
+```{r}
+tabela(params$melhores)
+```
 
-*Este relatório é uma simulação de uso exclusivo do docente.*
+\secao{Todos os artigos do período}
+
+```{r}
+tabela(params$todos)
+```
+
+```{=latex}
+% minipage: o título "Regras" e a lista ficam sempre juntos na mesma página
+\begin{minipage}{\linewidth}
+\secao{Regras}
+\begin{enumerate}
+  \item A nota de cada artigo é o maior percentil da revista entre 2022 e 2025 (SCImago).
+  \item Os dias de afastamento fazem o início do período voltar.
+  \item Não pontuam: nota abaixo de 0,25, revista fora do SCImago e artigo sem ISSN.
+  \item A soma dos 4 melhores artigos precisa ser 1,25 ou mais.
+\end{enumerate}
+\end{minipage}
+```
+
+\vfill
+\textcolor{gray}{\small Este relatório é uma simulação de uso exclusivo do docente e não substitui a avaliação oficial do programa.}
