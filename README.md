@@ -1,5 +1,10 @@
 # Simulador PPGE
 
+Isabela Diniz Cia (280902),
+Luiza Tortorelli (273816),
+Melissa Schiavon Pastene (270324),
+Sarah Mariuci (244678)
+
 Simulador de credenciamento docente do PPGE. O docente envia o currículo
 Lattes (XML ou HTML) e os afastamentos, e o app calcula a pontuação dos
 artigos a partir do SJR (SCImago Journal Rank).
