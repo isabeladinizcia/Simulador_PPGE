@@ -41,7 +41,7 @@ Feito em R (Shiny) com um banco SQLite. As contas são feitas em SQL.
 | Calcular          | Envia o currículo, informa licenças e baixa o relatório em PDF |
 | Simulação         | Testa quanto a nota sobe com um artigo novo numa revista       |
 | Explorar revistas | Ranking e gráfico do percentil das revistas de uma área        |
-| Como baixar       | Como baixar o currículo em XML ou HTML (com imagens)           |
+| Como baixar       | Como baixar o currículo em HTML ou XML (com imagens)           |
 
 **Acesso:** a pessoa digita o e-mail institucional. Se ele terminar com
 `@unicamp.br`, `@dac.unicamp.br` ou `@ime.unicamp.br`, o app mostra a senha e
@@ -49,12 +49,25 @@ libera a entrada.
 
 **Currículo:** o app aceita dois formatos.
 
-- **XML ou ZIP** (recomendado): o próprio docente baixa na Plataforma Lattes.
-  Traz o ISSN de todos os artigos.
 - **HTML**: a página pública do currículo na busca do Lattes
   (<https://busca-cv-lattes.cnpq.br/busca>). Só traz o ISSN das revistas com JCR,
   então um artigo numa revista sem JCR não pontua pelo HTML, mesmo que a revista
   esteja no SCImago.
+- **XML ou ZIP**: o próprio docente baixa na Plataforma Lattes. Traz o ISSN de
+  todos os artigos.
+
+**Relatório em PDF:** depois do cálculo, o botão **Baixar relatório** (logo abaixo
+do resultado) gera um PDF com as logos da Unicamp e do IMECC, com:
+
+- nome do docente, período de avaliação (já com as licenças), pontuação e
+  resultado (atinge ou não o mínimo);
+- as licenças médicas informadas (só aparece se houver);
+- os 4 melhores artigos e todos os artigos do período, com a nota e a situação
+  de cada um;
+- as regras usadas no cálculo.
+
+Enquanto o PDF é gerado, o app mostra "Gerando o relatório..." e o botão fica
+desativado, para não baixar mais de uma vez.
 
 ## Arquivos
 
