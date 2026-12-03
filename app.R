@@ -59,6 +59,12 @@ tema <- bs_add_rules(tema, "
     transform: translateY(-3px);
   }
   .cartao-aba .cartao-link { color: #D7191F; margin-top: auto; align-self: flex-end; }
+  .cartao-pdf { border-left: 5px solid #D7191F; }
+  .caixa-senha { background: #FCE4E4; border: 2px solid #D7191F; border-radius: 0.6rem; padding: 1rem; }
+  .accordion-button { font-weight: 600; }
+  .accordion-button:not(.collapsed) { color: #D7191F; background: #FCE4E4; }
+  .accordion-body { border-left: 4px solid #D7191F; background: #FAFAFA; }
+  #baixar:hover, #baixar:active { background: white !important; color: #1D1D1B !important; border-color: #1D1D1B !important; }
   .passo-numero { display: inline-flex; align-items: center; justify-content: center;
                   width: 2rem; height: 2rem; border-radius: 50%;
                   background: #D7191F; color: white; font-weight: 600; margin-right: 0.5rem; }
@@ -160,6 +166,15 @@ cartao_aba <- function(id, icone, titulo, texto) {
   )
 }
 
+# Passo numerado que também é botão: leva para a aba Calcular
+passo_link <- function(id, numero, titulo, texto) {
+  actionButton(id, class = "cartao-aba", label = tagList(
+    span(span(numero, class = "passo-numero"), titulo, class = "h5 d-block mb-2"),
+    span(texto, class = "d-block mb-3"),
+    span("Ir para a aba Calcular ", icon("arrow-right"), class = "cartao-link small fw-semibold")
+  ))
+}
+
 tela_simulador <- navset_bar(
   id = "abas",
   title = actionLink("ir_inicio", span(logos(36), span(nome_app, class = "ms-3 fw-semibold")),
@@ -179,7 +194,7 @@ tela_simulador <- navset_bar(
     layout_column_wrap(
       width = 1/3,
       passo(1, "Baixe seu currículo",
-            p("No Lattes, em XML (recomendado) ou HTML."),
+            p("No Lattes, em HTML ou XML."),
             actionLink("ir_guia", "Veja como baixar")),
       passo(2, "Preencha os dados",
             p("Na aba Calcular: licenças (se houver) e o arquivo do currículo.")),
@@ -226,7 +241,7 @@ tela_simulador <- navset_bar(
         "cuidados especiais contínuos: soma 2 anos. A nota das revistas continua sendo o maior percentil entre ",
         texto_anos, "."),
       accordion_panel("XML ou HTML: qual usar?",
-        "Prefira o XML. Ele traz o ISSN de todos os artigos. No HTML, o ISSN só aparece para revistas ",
+        "Os dois funcionam. O XML traz o ISSN de todos os artigos. No HTML, o ISSN só aparece para revistas ",
         "com JCR, e artigos em revistas sem JCR ficam sem nota."),
       accordion_panel("Meus dados ficam salvos?",
         "Não. O currículo é usado só para o cálculo e é apagado quando você fecha o simulador. ",
@@ -278,7 +293,7 @@ tela_simulador <- navset_bar(
         width = 340,
         p("Procure uma revista e veja como um artigo novo nela mudaria a sua pontuação."),
         textInput("busca", "Nome ou ISSN da revista"),
-        selectInput("busca_area", "Área (opcional)", choices = c("Todas as áreas" = "", lista_areas)),
+        selectInput("busca_area", "Área", choices = c("Todas as áreas" = "", lista_areas)),
         actionButton("buscar", "Buscar", icon = icon("magnifying-glass")),
         selectInput("revista_escolhida", "Revista", choices = NULL, width = "100%"),
         actionButton("adicionar", "Adicionar artigo", icon = icon("plus"), class = "btn-primary"),
@@ -290,8 +305,7 @@ tela_simulador <- navset_bar(
       layout_column_wrap(
         width = 1/2, fill = FALSE,
         caixa("Pontuação atual", textOutput("pontuacao_atual"), "star", "light"),
-        caixa("Com a simulação", textOutput("simulacao_texto"), "flask",
-              value_box_theme(bg = vermelho, fg = "white"))
+        uiOutput("caixa_simulacao")
       ),
       div(textOutput("falta_simulacao"), class = "fw-semibold mb-3"),
       card(card_header("Os 4 melhores artigos com a simulação"), tableOutput("simulacao")),
@@ -308,8 +322,9 @@ tela_simulador <- navset_bar(
         selectInput("area", NULL, choices = lista_areas),
         h6(span(2, class = "passo-numero"), "Escolha as revistas para comparar"),
         p("As 3 melhores da área já vêm marcadas. Digite o nome para procurar outra; ",
-          "clique no x para tirar.", class = "small text-muted mb-1"),
-        selectInput("revistas_grafico", NULL, choices = NULL, multiple = TRUE)
+          "clique no x ao lado do nome para tirar.", class = "small text-muted mb-1"),
+        selectizeInput("revistas_grafico", NULL, choices = NULL, multiple = TRUE,
+                       options = list(plugins = list("remove_button")))
       ),
       div(class = "alert alert-light border",
           icon("circle-info"), strong(" Como ler: "),
@@ -321,15 +336,41 @@ tela_simulador <- navset_bar(
     )
   ),
 
-  # Aba Como baixar: passo a passo do XML (baseado no guia da UFJF) e do HTML
+  # Aba Como baixar: Opção 1 em HTML e Opção 2 em XML (baseado no guia da UFJF)
   nav_panel("Como baixar", icon = icon("download"),
     div(class = "my-4",
       h2("Como baixar o currículo"),
-      p("O simulador aceita o currículo Lattes em XML ou em HTML. Prefira o XML: ele traz o ISSN de todos os artigos.",
-        class = "lead text-muted")
+      p("O simulador aceita o currículo Lattes em HTML ou em XML. O XML traz o ISSN de todos os artigos; ",
+        "o HTML, só das revistas com JCR.", class = "lead text-muted")
     ),
 
-    h4(icon("file-code", class = "text-unicamp"), " Em XML (recomendado)"),
+    h4(icon("globe", class = "text-unicamp"), " Opção 1: em HTML"),
+    p("A página pública do currículo, salva pelo navegador. Não precisa de login.", class = "text-muted"),
+    layout_column_wrap(
+      width = 1/3,
+      passo(1, "Abra a busca de currículos",
+            p(HTML('Entre em <a href="https://busca-cv-lattes.cnpq.br/busca" target="_blank">busca-cv-lattes.cnpq.br/busca</a>.'))),
+      passo(2, "Encontre o docente",
+            p(HTML("Digite o <strong>nome</strong> na busca e clique no nome do docente na lista de resultados."))),
+      passo(3, "Abra todas as seções",
+            p(HTML("Com o currículo aberto, clique em <strong>Expandir todas as seções</strong>, no alto da página, e espere carregar.")),
+            ver_imagem("expandir_secoes.png")),
+      passo(4, "Salve a página",
+            p(HTML("Aperte <strong>Ctrl + S</strong> no teclado (no Mac, <strong>Cmd + S</strong>)."))),
+      passo(5, "Escolha o tipo certo",
+            p(HTML("Em <strong>Tipo</strong>, escolha <strong>Página da Web, completa</strong> ",
+                   "(dependendo do navegador, aparece como \"Página Web, Completa\" ou \"Página da Web, concluída\") e salve. ",
+                   "Não use \"somente HTML\" nem \"arquivo único\": o simulador não consegue ler esses arquivos.")),
+            ver_imagem("salvar_pagina.png")),
+      passo_link("ir_calcular_html", 6, "Envie no simulador",
+                 HTML("Na aba <strong>Calcular</strong>, escolha o arquivo <strong>.html</strong> no passo 3 (Currículo). ",
+                      "A pasta que é salva junto não precisa ser enviada."))
+    ),
+    div(class = "alert alert-warning mt-3",
+        icon("circle-info"), " No HTML, o ISSN só aparece para revistas com JCR. ",
+        "Artigos em revistas sem JCR ficam sem nota. Para o cálculo completo, use o XML."),
+
+    h4(icon("file-code", class = "text-unicamp"), " Opção 2: em XML", class = "mt-4"),
     p("Só o próprio docente consegue baixar, entrando com o seu login.", class = "text-muted"),
     layout_column_wrap(
       width = 1/3,
@@ -343,46 +384,29 @@ tela_simulador <- navset_bar(
             p(HTML("Marque a opção <strong>XML</strong> e clique em <strong>Confirmar</strong>."))),
       passo(5, "Guarde o arquivo",
             p(HTML("O download de um arquivo <strong>.zip</strong> começa sozinho. Não precisa descompactar."))),
-      passo(6, "Envie no simulador",
-            p(HTML("Na aba <strong>Calcular</strong>, escolha o arquivo .zip no passo 3 (Currículo).")))
+      passo_link("ir_calcular_xml", 6, "Envie no simulador",
+                 HTML("Na aba <strong>Calcular</strong>, escolha o arquivo .zip no passo 3 (Currículo)."))
     ),
     p(class = "small text-muted mt-2", "Fonte: ",
       a("guia da Pró-Reitoria de Pós-Graduação e Pesquisa da UFJF", target = "_blank",
         href = "https://www2.ufjf.br/propp/2024/11/13/como-gerar-o-arquivo-xml-do-curriculo-lattes/")),
-
-    h4(icon("globe", class = "text-unicamp"), " Em HTML", class = "mt-4"),
-    p("A página pública do currículo, salva pelo navegador. Não precisa de login.", class = "text-muted"),
-    layout_column_wrap(
-      width = 1/3,
-      passo(1, "Abra a busca de currículos",
-            p(HTML('Entre direto em <a href="https://busca-cv-lattes.cnpq.br/busca" target="_blank">busca-cv-lattes.cnpq.br/busca</a>.')),
-            p(HTML('Se preferir ir pelo site do Lattes, clique em <strong>Buscar currículo</strong> (o que tem a etiqueta <strong>Novo</strong>), ',
-                   'e não em "Buscar currículo - Anterior".'), class = "small text-muted"),
-            ver_imagem("buscar_curriculo.png")),
-      passo(2, "Encontre o docente",
-            p(HTML("Digite o <strong>nome</strong> na busca e clique no nome do docente na lista de resultados."))),
-      passo(3, "Abra todas as seções",
-            p(HTML("Com o currículo aberto, clique em <strong>Expandir todas as seções</strong>, no alto da página, e espere carregar.")),
-            ver_imagem("expandir_secoes.png")),
-      passo(4, "Salve a página",
-            p(HTML("Aperte <strong>Ctrl + S</strong> no teclado (no Mac, <strong>Cmd + S</strong>)."))),
-      passo(5, "Escolha o tipo certo",
-            p(HTML("Em <strong>Tipo</strong>, escolha <strong>Página da Web, completa</strong> ",
-                   "(dependendo do navegador, aparece como \"Página Web, Completa\" ou \"Página da Web, concluída\") e salve. ",
-                   "Não use \"somente HTML\" nem \"arquivo único\": o simulador não consegue ler esses arquivos.")),
-            ver_imagem("salvar_pagina.png")),
-      passo(6, "Envie no simulador",
-            p(HTML("Na aba <strong>Calcular</strong>, escolha o arquivo <strong>.html</strong> no passo 3 (Currículo). ",
-                   "A pasta que é salva junto não precisa ser enviada.")))
-    ),
-    div(class = "alert alert-warning mt-3",
-        icon("circle-info"), " No HTML, o ISSN só aparece para revistas com JCR. ",
-        "Artigos em revistas sem JCR ficam sem nota. Para o cálculo completo, use o XML."),
     br()
   )
 )
 
-ui <- page_fluid(theme = tema, uiOutput("tela"))
+# Aviso do PDF: ao clicar, desativa o botão e mostra "Gerando..."; quando o servidor avisa, volta ao normal
+aviso_pdf <- tags$script(HTML("
+  $(document).on('click', '#baixar', function() {
+    $('#baixar').addClass('disabled');
+    $('#aviso_pdf').html('<span class=\"spinner-border spinner-border-sm\"></span> Gerando o relatório... aguarde, o download começa sozinho.');
+  });
+  Shiny.addCustomMessageHandler('pdf_pronto', function(x) {
+    $('#baixar').removeClass('disabled');
+    $('#aviso_pdf').text('Relatório pronto! Veja na pasta de downloads.');
+  });
+"))
+
+ui <- page_fluid(theme = tema, aviso_pdf, uiOutput("tela"))
 
 
 # Servidor #
@@ -420,6 +444,8 @@ server <- function(input, output, session) {
   observeEvent(input$ir_simulacao, nav_select("abas", "Simulação"))
   observeEvent(input$ir_explorar, nav_select("abas", "Explorar revistas"))
   observeEvent(input$ir_baixar, nav_select("abas", "Como baixar"))
+  observeEvent(input$ir_calcular_html, nav_select("abas", "Calcular"))
+  observeEvent(input$ir_calcular_xml, nav_select("abas", "Calcular"))
 
   # Frase de quanto falta para o mínimo (1,25)
   falta <- function(total) {
@@ -449,12 +475,15 @@ server <- function(input, output, session) {
                         params = list(input$email))$n
     if (achou > 0) {
       output$erro_email <- renderText("")
-      output$campo_senha <- renderUI(tagList(
-        div(class = "alert alert-success mt-3",
-            "A senha do simulador é: ", strong(senha_certa)),
-        passwordInput("senha", "Senha", width = "100%"),
+      output$campo_senha <- renderUI(div(
+        class = "caixa-senha mt-3",
+        p("A senha do simulador é: ", strong(senha_certa)),
+        passwordInput("senha", "Digite a senha para entrar", width = "100%"),
         actionButton("entrar", "Entrar", class = "btn-primary w-100"),
-        div(textOutput("erro"), class = "text-danger")
+        div(textOutput("erro"), class = "text-danger"),
+        # Desce a tela até a senha e já deixa o cursor nela (ajuda em telas pequenas)
+        tags$script("setTimeout(function() { var s = document.getElementById('senha');
+                     s.scrollIntoView({behavior: 'smooth', block: 'center'}); s.focus(); }, 300);")
       ))
     } else {
       output$campo_senha <- renderUI(NULL)
@@ -522,10 +551,18 @@ server <- function(input, output, session) {
         ),
         div(textOutput("falta_texto"), class = "fw-semibold"),
         div(textOutput("periodo_texto"), class = "text-muted mb-3"),
+        # Relatório em PDF: logo depois do resultado, num cartão destacado
+        card(class = "cartao-pdf", card_body(
+          div(class = "d-flex flex-wrap align-items-center gap-3",
+            div(class = "flex-grow-1",
+              h5(icon("file-pdf", class = "text-unicamp"), " Relatório em PDF", class = "mb-1"),
+              p("O resultado, os artigos e as regras num arquivo para guardar ou enviar.", class = "mb-0 text-muted")),
+            downloadButton("baixar", "Baixar relatório", class = "btn-primary")),
+          div(id = "aviso_pdf", class = "small text-muted mt-2")
+        )),
         card(card_header("Os 4 melhores artigos"), tableOutput("melhores")),
         card(card_header("Todos os artigos do período"), tableOutput("todos"),
-             p("Em cinza, os artigos que não entram na pontuação.", class = "small text-muted px-3")),
-        div(downloadButton("baixar", "Baixar relatório em PDF", class = "btn-outline-primary"), class = "mb-4")
+             p("Em cinza, os artigos que não entram na pontuação.", class = "small text-muted px-3"))
       )
     }
   })
@@ -644,6 +681,8 @@ server <- function(input, output, session) {
   output$baixar <- downloadHandler(
     filename = "relatorio_ppge.pdf",
     content = function(file) {
+      # Quando terminar (mesmo se der erro), avisa o navegador para liberar o botão
+      on.exit(session$sendCustomMessage("pdf_pronto", TRUE))
       rmarkdown::render("relatorio.Rmd", output_file = file, intermediates_dir = tempdir(),
                         envir = new.env(),
                         params = list(nome = input$nome,
@@ -660,7 +699,6 @@ server <- function(input, output, session) {
 
   # Simulação
   output$pontuacao_atual <- renderText(virgula(guardado$total))
-  output$simulacao_texto <- renderText("—")
 
   # Aviso quando ainda não há currículo calculado
   output$aviso_simulacao <- renderUI({
@@ -695,7 +733,11 @@ server <- function(input, output, session) {
     ")
     # sanitize.text.function deixa o <span> virar HTML (a linha do artigo simulado fica colorida)
     output$simulacao <- renderTable(tabela_tela(tabela), sanitize.text.function = function(x) x)
-    output$simulacao_texto <- renderText(virgula(sum(tabela$nota)))
+    # Caixa "Com a simulação": verde se atinge o mínimo, vermelha se não
+    total_simulado <- sum(tabela$nota)
+    output$caixa_simulacao <- renderUI(
+      caixa("Com a simulação", virgula(total_simulado), "flask",
+            if (total_simulado >= 1.25) "success" else "danger"))
     output$falta_simulacao <- renderText(falta(sum(tabela$nota)))
   }
   mostrar_simulacao()
@@ -791,7 +833,7 @@ server <- function(input, output, session) {
       GROUP BY revistas.nome
       ORDER BY MAX(percentis.percentil) DESC
     ", params = list(input$area))$nome
-    updateSelectInput(session, "revistas_grafico", choices = nomes, selected = head(nomes, 3))
+    updateSelectizeInput(session, "revistas_grafico", choices = nomes, selected = head(nomes, 3))
   })
 
   output$grafico <- renderPlot({
