@@ -68,6 +68,19 @@ caixa <- function(titulo, valor, icone, cor) {
 
 # Logos: ficam na pasta "logos"; o addResourcePath deixa o app usar essa pasta
 addResourcePath("logos", "logos")
+
+# Prints do guia "Como baixar"; ficam na pasta "imagens"
+addResourcePath("imagens", "imagens")
+
+# Link "Ver imagem" que abre o print embaixo do passo (fica fechado até clicar)
+ver_imagem <- function(arquivo) {
+  endereco <- paste0("imagens/", arquivo)
+  tags$details(class = "mt-2",
+    tags$summary(icon("image"), " Ver imagem", class = "text-unicamp", style = "cursor: pointer;"),
+    a(href = endereco, target = "_blank",
+      img(src = endereco, class = "img-fluid border rounded mt-2")),
+    p("Clique na imagem para ampliar.", class = "small text-muted mb-0"))
+}
 logos <- function(altura) {
   span(img(src = "logos/logo_unicamp.png", height = altura),
        img(src = "logos/logo_imecc.png", height = altura * 0.85, class = "ms-2"))
@@ -300,16 +313,20 @@ tela_simulador <- navset_bar(
       passo(1, "Abra a busca de currículos",
             p(HTML('Entre direto em <a href="https://busca-cv-lattes.cnpq.br/busca" target="_blank">busca-cv-lattes.cnpq.br/busca</a>.')),
             p(HTML('Se preferir ir pelo site do Lattes, clique em <strong>Buscar currículo</strong> (o que tem a etiqueta <strong>Novo</strong>), ',
-                   'e não em "Buscar currículo - Anterior".'), class = "small text-muted")),
+                   'e não em "Buscar currículo - Anterior".'), class = "small text-muted"),
+            ver_imagem("buscar_curriculo.png")),
       passo(2, "Encontre o docente",
             p(HTML("Digite o <strong>nome</strong> na busca e clique no nome do docente na lista de resultados."))),
       passo(3, "Abra todas as seções",
-            p(HTML("Com o currículo aberto, clique em <strong>Expandir todas as seções</strong>, no alto da página, e espere carregar."))),
+            p(HTML("Com o currículo aberto, clique em <strong>Expandir todas as seções</strong>, no alto da página, e espere carregar.")),
+            ver_imagem("expandir_secoes.png")),
       passo(4, "Salve a página",
             p(HTML("Aperte <strong>Ctrl + S</strong> no teclado (no Mac, <strong>Cmd + S</strong>)."))),
       passo(5, "Escolha o tipo certo",
-            p(HTML("Em <strong>Tipo</strong>, escolha <strong>Página da Web, completa</strong> e salve. ",
-                   "Não use \"somente HTML\": o arquivo sai sem os artigos."))),
+            p(HTML("Em <strong>Tipo</strong>, escolha <strong>Página da Web, completa</strong> ",
+                   "(dependendo do navegador, aparece como \"Página Web, Completa\" ou \"Página da Web, concluída\") e salve. ",
+                   "Não use \"somente HTML\" nem \"arquivo único\": o simulador não consegue ler esses arquivos.")),
+            ver_imagem("salvar_pagina.png")),
       passo(6, "Envie no simulador",
             p(HTML("Na aba <strong>Calcular</strong>, escolha o arquivo <strong>.html</strong> no passo 3 (Currículo). ",
                    "A pasta que é salva junto não precisa ser enviada.")))
