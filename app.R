@@ -126,11 +126,18 @@ tela_login <- div(
       h3(nome_app, class = "text-center mb-0"),
       p("Credenciamento docente · IMECC · Unicamp", class = "text-center text-unicamp"),
       p("Acesso restrito aos docentes do programa.", class = "text-muted"),
-      passwordInput("senha", "Senha", width = "100%"),
-      actionButton("entrar", "Entrar", class = "btn-primary w-100"),
-      textOutput("erro")
+      # Passo 1: e-mail institucional. O campo da senha só aparece se o e-mail for aceito.
+      textInput("email", "E-mail institucional", placeholder = "nome@unicamp.br", width = "100%"),
+      actionButton("continuar", "Continuar", class = "btn-primary w-100"),
+      div(textOutput("erro_email"), class = "text-danger"),
+      uiOutput("campo_senha")
     )
-  )
+  ),
+  # Faz o Enter apertar o botão (no e-mail: Continuar; na senha: Entrar)
+  tags$script(HTML("
+    $(document).on('keyup', '#email', function(e) { if (e.key === 'Enter') $('#continuar').click(); });
+    $(document).on('keyup', '#senha', function(e) { if (e.key === 'Enter') $('#entrar').click(); });
+  "))
 )
 
 # Cartão com uma regra da aba Início
@@ -138,10 +145,10 @@ regra <- function(icone, titulo, texto) {
   card(card_body(h5(icon(icone, class = "text-unicamp"), " ", titulo), p(texto)))
 }
 
-# Cartão clicável que leva a outra aba
+# Cartão clicável que leva a outra aba (o botão chama "ir_" + id)
 cartao_aba <- function(id, icone, titulo, texto) {
   actionButton(
-    inputId = id,
+    inputId = paste0("ir_", id),
     label = tagList(
       span(icon(icone, class = "text-unicamp"), " ", titulo,
            class = "h5 d-block mb-2"),
@@ -383,6 +390,10 @@ server <- function(input, output, session) {
   dbExecute(con, "CREATE TEMP TABLE notas (ano INTEGER, titulo TEXT, revista TEXT, issn TEXT, nota REAL, situacao TEXT)")
   dbExecute(con, "CREATE TEMP TABLE simulados (revista TEXT, nota REAL)")
 
+  # Finais de e-mail aceitos no login (e-mail institucional da Unicamp)
+  dbExecute(con, "CREATE TEMP TABLE finais_email (final TEXT)")
+  dbExecute(con, "INSERT INTO finais_email VALUES ('@unicamp.br'), ('@dac.unicamp.br'), ('@ime.unicamp.br')")
+
   # Quando a pessoa fecha o app: fecha o banco e apaga o currículo
   session$onSessionEnded(function() {
     dbDisconnect(con)
@@ -423,6 +434,28 @@ server <- function(input, output, session) {
     }
   })
 
+  # Passo 1: o e-mail termina com algum final da tabela?
+  # '%' || final vira '%@unicamp.br', ou seja, "termina com @unicamp.br"
+  observeEvent(input$continuar, {
+    achou <- dbGetQuery(con, "SELECT COUNT(*) AS n FROM finais_email WHERE TRIM(?) LIKE '%' || final",
+                        params = list(input$email))$n
+    if (achou > 0) {
+      output$erro_email <- renderText("")
+      output$campo_senha <- renderUI(tagList(
+        div(class = "alert alert-success mt-3",
+            "A senha do simulador é: ", strong(senha_certa), br(),
+            "Guarde para os próximos acessos."),
+        passwordInput("senha", "Senha", width = "100%"),
+        actionButton("entrar", "Entrar", class = "btn-primary w-100"),
+        div(textOutput("erro"), class = "text-danger")
+      ))
+    } else {
+      output$campo_senha <- renderUI(NULL)
+      output$erro_email <- renderText("Use o seu e-mail institucional da Unicamp (ex.: nome@unicamp.br).")
+    }
+  })
+
+  # Passo 2: a senha
   observeEvent(input$entrar, {
     if (senha_certa != "" && input$senha == senha_certa) {
       logado(TRUE)

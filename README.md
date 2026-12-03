@@ -61,7 +61,6 @@ app.R            PASSO 2: o app (botão Run App)
 relatorio.Rmd    Modelo do relatório em PDF
 publicar.R       PASSO 3: publicar no shinyapps.io
 dados/brutos/    Planilhas do SCImago (2022 a 2025)
-dados/exemplo/   Currículo fictício para testar
 logos/           Logos da Unicamp e do IMECC
 ```
 
@@ -97,8 +96,7 @@ O banco não vai para o GitHub. Para criar, rode o `criar_banco.R` (menos de
 2. Rode o `criar_banco.R`.
 3. Crie o arquivo `.Renviron` na pasta do projeto com a linha
    `SIMULADOR_SENHA=a_senha_escolhida` (ele não vai para o GitHub).
-4. Abra o `app.R` e clique em **Run App**. Para testar, use
-   `dados/exemplo/curriculo_ficticio.xml`.
+4. Abra o `app.R` e clique em **Run App**.
 
 ## Privacidade
 
