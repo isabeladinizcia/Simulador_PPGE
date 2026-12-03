@@ -182,7 +182,7 @@ tela_simulador <- navset_bar(
             p("No Lattes, em XML (recomendado) ou HTML."),
             actionLink("ir_guia", "Veja como baixar")),
       passo(2, "Preencha os dados",
-            p("Na aba Calcular: afastamentos (se houver) e o arquivo do currículo.")),
+            p("Na aba Calcular: licenças (se houver) e o arquivo do currículo.")),
       passo(3, "Veja o resultado",
             p("A pontuação, os 4 melhores artigos e o relatório em PDF para baixar."))
     ),
@@ -202,7 +202,8 @@ tela_simulador <- navset_bar(
       regra("star", "Nota do artigo",
             paste0("É o maior percentil da revista entre ", texto_anos, ", segundo o SCImago.")),
       regra("calendar", "Período",
-            "Contam os artigos do período de avaliação. Os dias de afastamento fazem o início voltar."),
+            paste0("São 4 anos (", texto_anos, "). Licença médica faz o início voltar os dias da licença; ",
+                   "cada licença parental e o caso PcD somam 2 anos. Tudo soma.")),
       regra("ban", "Não pontuam",
             "Nota abaixo de 0,25, revista fora do SCImago e artigo sem ISSN."),
       regra("trophy", "Mínimo",
@@ -218,9 +219,12 @@ tela_simulador <- navset_bar(
       accordion_panel("Por que meu artigo não pontuou?",
         "A aba Calcular mostra o motivo na coluna Situação: nota abaixo de 0,25, revista que não está ",
         "no SCImago ou artigo sem ISSN no currículo. Artigos fora do período de avaliação não aparecem."),
-      accordion_panel("Como os afastamentos funcionam?",
-        "Os dias de afastamento são somados (um dia que está em dois afastamentos conta uma vez só) ",
-        "e o início do período volta esse número de dias. Assim entram artigos de anos anteriores."),
+      accordion_panel("Como as licenças funcionam?",
+        "Elas aumentam o período de avaliação e somam entre si. Licença médica: o início do período volta ",
+        "o número de dias da licença (um dia que está em duas licenças conta uma vez). Licença parental: ",
+        "cada uma soma 2 anos. Docente PcD, ou com cônjuge ou dependente com deficiência ou que precisa de ",
+        "cuidados especiais contínuos: soma 2 anos. A nota das revistas continua sendo o maior percentil entre ",
+        texto_anos, "."),
       accordion_panel("XML ou HTML: qual usar?",
         "Prefira o XML. Ele traz o ISSN de todos os artigos. No HTML, o ISSN só aparece para revistas ",
         "com JCR, e artigos em revistas sem JCR ficam sem nota."),
@@ -239,14 +243,18 @@ tela_simulador <- navset_bar(
         textInput("nome", "Seu nome"),
         p(strong("Período de avaliação: "), texto_periodo_fixo, " ",
           ajuda("Definido pelos anos do SCImago que estão no simulador.")),
-        h6(span(2, class = "passo-numero"), "Afastamentos (se houver)",
-           ajuda("Os dias de afastamento fazem o início do período voltar.")),
-        p("Escolha as datas e clique em Adicionar. Um afastamento por vez.", class = "small text-muted mb-1"),
+        h6(span(2, class = "passo-numero"), "Licenças (se houver)",
+           ajuda("As licenças aumentam o período de avaliação, e entram artigos de anos anteriores. Elas somam entre si.")),
+        p(strong("Licença médica"), class = "mb-0"),
+        p("Escolha as datas e clique em Adicionar. O início do período volta o número de dias da licença.",
+          class = "small text-muted mb-1"),
         dateRangeInput("afastamento", NULL, format = "dd/mm/yyyy", separator = "até", language = "pt-BR"),
         div(class = "d-flex gap-2",
             actionButton("adicionar_afastamento", "Adicionar", icon = icon("plus"), class = "btn-sm"),
             actionButton("limpar_afastamentos", "Limpar", class = "btn-sm")),
         uiOutput("lista_afastamentos"),
+        numericInput("parentais", "Licenças parentais (cada uma soma 2 anos)", value = 0, min = 0, max = 3, step = 1),
+        checkboxInput("pcd", "Sou docente PcD, ou tenho cônjuge ou dependente com deficiência ou que precisa de cuidados especiais contínuos (soma 2 anos)"),
         h6(span(3, class = "passo-numero"), "Currículo"),
         fileInput("lattes", "Currículo Lattes (.zip, .xml ou .html)", accept = c(".zip", ".xml", ".html", ".htm"),
                   buttonLabel = "Escolher", placeholder = "Nenhum arquivo"),
@@ -563,9 +571,14 @@ server <- function(input, output, session) {
       WHERE dia >= ? AND dia <= ?
     ", params = list(as.character(inicio), as.character(fim)))$total
 
-    # O início do período volta o número de dias de afastamento
+    # Licença médica: o início do período volta os dias da licença
     novo_inicio <- inicio - dias_afastado
-    ano_inicio <- as.numeric(format(novo_inicio, "%Y"))
+
+    # Licença parental (cada uma) e PcD: somam 2 anos cada
+    parentais <- if (is.na(input$parentais)) 0 else input$parentais
+    anos_a_mais <- 2 * parentais + if (input$pcd) 2 else 0
+
+    ano_inicio <- as.numeric(format(novo_inicio, "%Y")) - anos_a_mais
     ano_fim <- as.numeric(format(fim, "%Y"))
 
     # 3. Calcular as notas
@@ -595,7 +608,9 @@ server <- function(input, output, session) {
 
     # 4. Mostrar na tela
     texto_periodo <- paste0("Contam os artigos de ", ano_inicio, " a ", ano_fim,
-                            " (", dias_afastado, " dias de afastamento)")
+                            " (", dias_afastado, " dias de licença médica, ",
+                            parentais, if (parentais == 1) " licença parental" else " licenças parentais",
+                            if (input$pcd) ", ampliação PcD" else "", ")")
 
     output$periodo_texto <- renderText(texto_periodo)
     output$falta_texto <- renderText(falta(total))

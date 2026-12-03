@@ -75,9 +75,9 @@ cat("```{=latex}\n",
 ```
 
 ```{r, results = "asis"}
-# Afastamentos: só aparece quando o docente informou algum
+# Licenças médicas: só aparece quando o docente informou alguma
 if (!is.null(params$afastamentos) && nrow(params$afastamentos) > 0) {
-  cat("\\secao{Afastamentos}\n\n")
+  cat("\\secao{Licenças médicas}\n\n")
   a <- data.frame(Início = format(as.Date(params$afastamentos$inicio), "%d/%m/%Y"),
                   Fim = format(as.Date(params$afastamentos$fim), "%d/%m/%Y"))
   print(knitr::kable(a, format = "latex", booktabs = TRUE, row.names = FALSE, align = "ll"))
@@ -102,7 +102,7 @@ tabela(params$todos)
 \secao{Regras}
 \begin{enumerate}
   \item A nota de cada artigo é o maior percentil da revista entre `r params$anos` (SCImago).
-  \item Os dias de afastamento fazem o início do período voltar.
+  \item O período tem 4 anos. Licença médica faz o início voltar os dias da licença; cada licença parental e o caso PcD somam 2 anos.
   \item Não pontuam: nota abaixo de 0,25, revista fora do SCImago e artigo sem ISSN.
   \item A soma dos 4 melhores artigos precisa ser 1,25 ou mais.
 \end{enumerate}

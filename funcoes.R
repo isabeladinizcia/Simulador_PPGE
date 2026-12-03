@@ -94,7 +94,7 @@ calcular_notas <- function(con, artigos, ano_inicio, ano_fim) {
   dbWriteTable(con, "artigos", artigos, temporary = TRUE, overwrite = TRUE)
 
   # Tira o hífen do ISSN para ficar igual ao do banco 
-  dbExecute(con, "UPDATE artigos SET issn = REPLACE(issn, '-', '')")
+  dbExecute(con, "UPDATE artigos SET issn = UPPER(REPLACE(issn, '-', ''))")
 
   # Junta cada artigo com a revista pelo ISSN e pega a nota da revista.
   # Só entram os artigos do período.
