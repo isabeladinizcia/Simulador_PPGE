@@ -125,9 +125,19 @@ regra <- function(icone, titulo, texto) {
   card(card_body(h5(icon(icone, class = "text-unicamp"), " ", titulo), p(texto)))
 }
 
+# Cartão da aba Início que leva para outra aba (o link chama "ir_" + id)
+cartao_aba <- function(id, icone, titulo, texto) {
+  card(card_body(
+    h5(icon(icone, class = "text-unicamp"), " ", titulo),
+    p(texto),
+    actionLink(paste0("ir_", id), span("Abrir a aba ", titulo, " ", icon("arrow-right")))
+  ))
+}
+
 tela_simulador <- navset_bar(
   id = "abas",
-  title = span(logos(36), span(nome_app, class = "ms-3 fw-semibold")),
+  title = actionLink("ir_inicio", span(logos(36), span(nome_app, class = "ms-3 fw-semibold")),
+                     style = "color: inherit; text-decoration: none;"),
   navbar_options = navbar_options(bg = "white", theme = "light"),
 
   # Aba Início: o que é, passo a passo, o que tem em cada aba, regras e dúvidas
@@ -146,7 +156,7 @@ tela_simulador <- navset_bar(
             p("No Lattes, em XML (recomendado) ou HTML."),
             actionLink("ir_guia", "Veja como baixar")),
       passo(2, "Preencha os dados",
-            p("Na aba Calcular: período de avaliação, afastamentos (se houver) e o arquivo do currículo.")),
+            p("Na aba Calcular: afastamentos (se houver) e o arquivo do currículo.")),
       passo(3, "Veja o resultado",
             p("A pontuação, os 4 melhores artigos e o relatório em PDF para baixar."))
     ),
@@ -154,10 +164,10 @@ tela_simulador <- navset_bar(
     h4("O que tem em cada aba", class = "mt-4"),
     layout_column_wrap(
       width = 1/4,
-      regra("calculator", "Calcular", "Sua pontuação a partir do currículo Lattes."),
-      regra("flask", "Simulação", "E se eu publicar na revista X? Veja como a pontuação mudaria."),
-      regra("chart-line", "Explorar revistas", "O ranking das revistas de uma área e como elas evoluíram ano a ano."),
-      regra("download", "Como baixar", "Passo a passo para baixar o currículo em XML ou HTML.")
+      cartao_aba("calcular", "calculator", "Calcular", "Sua pontuação a partir do currículo Lattes."),
+      cartao_aba("simulacao", "flask", "Simulação", "E se eu publicar na revista X? Veja como a pontuação mudaria."),
+      cartao_aba("explorar", "chart-line", "Explorar revistas", "O ranking das revistas de uma área e como elas evoluíram ano a ano."),
+      cartao_aba("baixar", "download", "Como baixar", "Passo a passo para baixar o currículo em XML ou HTML.")
     ),
 
     h4("Regras", class = "mt-4"),
@@ -367,6 +377,11 @@ server <- function(input, output, session) {
   observeEvent(input$comecar, nav_select("abas", "Calcular"))
   observeEvent(input$ir_guia, nav_select("abas", "Como baixar"))
   observeEvent(input$ir_guia2, nav_select("abas", "Como baixar"))
+  observeEvent(input$ir_inicio, nav_select("abas", "Início"))
+  observeEvent(input$ir_calcular, nav_select("abas", "Calcular"))
+  observeEvent(input$ir_simulacao, nav_select("abas", "Simulação"))
+  observeEvent(input$ir_explorar, nav_select("abas", "Explorar revistas"))
+  observeEvent(input$ir_baixar, nav_select("abas", "Como baixar"))
 
   # Frase de quanto falta para o mínimo (1,25)
   falta <- function(total) {
