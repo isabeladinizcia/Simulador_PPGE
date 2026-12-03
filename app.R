@@ -46,6 +46,19 @@ tema <- bs_add_rules(tema, "
   .bslib-value-box .value-box-value { font-size: 1.5rem !important; }
   tr:has(.destaque) > td { --bs-table-bg: #FCE4E4; font-weight: 500; }
   tr:has(.nao-pontua) > td { color: #8C8C8C; }
+  .cartao-aba {
+    display: flex; flex-direction: column; width: 100%; height: 100%;
+    text-align: left; white-space: normal; padding: 1.25rem;
+    background: var(--bs-body-bg); color: var(--bs-body-color);
+    border: 1px solid var(--bs-border-color); border-radius: 0.6rem;
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+  }
+  .cartao-aba:hover, .cartao-aba:focus-visible {
+    border-color: #D7191F; color: var(--bs-body-color);
+    background: var(--bs-body-bg); box-shadow: 0 4px 14px rgba(0,0,0,0.10);
+    transform: translateY(-3px);
+  }
+  .cartao-aba .cartao-link { color: #D7191F; margin-top: auto; align-self: flex-end; }
   .passo-numero { display: inline-flex; align-items: center; justify-content: center;
                   width: 2rem; height: 2rem; border-radius: 50%;
                   background: #D7191F; color: white; font-weight: 600; margin-right: 0.5rem; }
@@ -125,13 +138,19 @@ regra <- function(icone, titulo, texto) {
   card(card_body(h5(icon(icone, class = "text-unicamp"), " ", titulo), p(texto)))
 }
 
-# Cartão da aba Início que leva para outra aba (o link chama "ir_" + id)
+# Cartão clicável que leva a outra aba
 cartao_aba <- function(id, icone, titulo, texto) {
-  card(card_body(
-    h5(icon(icone, class = "text-unicamp"), " ", titulo),
-    p(texto),
-    actionLink(paste0("ir_", id), span("Abrir a aba ", titulo, " ", icon("arrow-right")))
-  ))
+  actionButton(
+    inputId = id,
+    label = tagList(
+      span(icon(icone, class = "text-unicamp"), " ", titulo,
+           class = "h5 d-block mb-2"),
+      span(texto, class = "d-block mb-3"),
+      span("Acessar aba ", icon("arrow-right"),
+           class = "cartao-link small fw-semibold")
+    ),
+    class = "cartao-aba"
+  )
 }
 
 tela_simulador <- navset_bar(
