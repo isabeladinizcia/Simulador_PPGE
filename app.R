@@ -451,8 +451,7 @@ server <- function(input, output, session) {
       output$erro_email <- renderText("")
       output$campo_senha <- renderUI(tagList(
         div(class = "alert alert-success mt-3",
-            "A senha do simulador é: ", strong(senha_certa), br(),
-            "Guarde para os próximos acessos."),
+            "A senha do simulador é: ", strong(senha_certa)),
         passwordInput("senha", "Senha", width = "100%"),
         actionButton("entrar", "Entrar", class = "btn-primary w-100"),
         div(textOutput("erro"), class = "text-danger")
