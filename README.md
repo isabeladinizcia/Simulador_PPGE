@@ -1,15 +1,20 @@
 # Simulador PPGE
 
-Isabela Diniz Cia (280902),
-Luiza Tortorelli (273816),
-Melissa Schiavon Pastene (270324),
-Sarah Mariuci (244678)
+Simulador de credenciamento docente do PPGE (IMECC · Unicamp). O docente envia
+o currículo Lattes (XML ou HTML) e os afastamentos, e o app calcula a pontuação
+dos artigos a partir do SJR (SCImago Journal Rank).
 
-Simulador de credenciamento docente do PPGE. O docente envia o currículo
-Lattes (XML ou HTML) e os afastamentos, e o app calcula a pontuação dos
-artigos a partir do SJR (SCImago Journal Rank).
+**Acesse o app:** <https://62g6vb-isabela0diniz0cia.shinyapps.io/simulador-ppge/>
+(o acesso pede a senha do programa)
 
 Feito em R (Shiny) com um banco SQLite. As contas são feitas em SQL.
+
+## Autoras
+
+- Isabela Diniz Cia (RA 280902)
+- Luiza Tortorelli (RA 273816)
+- Melissa Schiavon Pastene (RA 270324)
+- Sarah Mariuci (RA 244678)
 
 ## Regras
 
@@ -24,7 +29,7 @@ Feito em R (Shiny) com um banco SQLite. As contas são feitas em SQL.
 
 ## Formatos do currículo
 
-O app aceita o currículo Lattes em três formatos:
+O app aceita o currículo Lattes em XML, ZIP ou HTML:
 
 - **XML ou ZIP** (recomendado): baixado pelo próprio docente na Plataforma Lattes.
   Traz o ISSN de todos os artigos.
